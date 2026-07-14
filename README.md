@@ -1,4 +1,389 @@
--- ==================================================
+-- Cartola IA - Versão Delta
+local Player = game.Players.LocalPlayer
+
+-- Memória
+local historico = {}
+local function addHist(role, text)
+    table.insert(historico, {role = role, content = text})
+    if #historico > 40 then table.remove(historico, 1) end
+end
+
+local function getHist()
+    local s = ""
+    for _, m in pairs(historico) do
+        s = s .. m.role .. ": " .. m.content .. "\n"
+    end
+    return s
+end
+
+-- Gerador de scripts
+local function gerarScript(pedido)
+    local p = pedido:lower()
+    local base = [[
+local player = game.Players.LocalPlayer
+local char = player.Character or player.CharacterAdded:Wait()
+local hum = char:FindFirstChild("Humanoid")
+if not hum then return end
+]]
+    if p:find("velocidade") or p:find("speed") then
+        local val = p:match("(%d+)") or "50"
+        return base .. "hum.WalkSpeed = " .. val
+    end
+    if p:find("pulo") or p:find("jump") then
+        local val = p:match("(%d+)") or "80"
+        return base .. "hum.JumpPower = " .. val
+    end
+    if p:find("teleporte") or p:find("tp") then
+        return base .. [[
+local pos = player.Character.HumanoidRootPart.Position
+pos = pos + Vector3.new(0, 10, 0)
+player.Character.HumanoidRootPart.CFrame = CFrame.new(pos)
+]]
+    end
+    if p:find("god") or p:find("deus") then
+        return base .. "hum.MaxHealth = math.huge\nhum.Health = math.huge"
+    end
+    if p:find("invis") then
+        return base .. [[
+for _, v in pairs(char:GetChildren()) do
+    if v:IsA("BasePart") then
+        v.Transparency = 1
+    end
+end
+]]
+    end
+    return base .. "hum.WalkSpeed = 30\nhum.JumpPower = 60"
+end
+
+-- Respostas de conversa
+local function responder(texto)
+    local t = texto:lower()
+    if t:find("oi") or t:find("olá") then return "Olá! Como posso ajudar?" end
+    if t:find("tudo bem") then return "Estou ótima, e você?" end
+    if t:find("obrigado") then return "Por nada!" end
+    if t:find("nome") then return "Sou a Cartola IA, criada por Bleno." end
+    if t:find("ajuda") then return "Use /ajuda para ver os comandos." end
+    return "Conte-me mais sobre isso."
+end
+
+-- Modo atual
+local modo = "chat"
+
+-- Função principal
+local function perguntar(texto, modo)
+    modo = modo or "chat"
+    -- Comandos
+    if texto:lower() == "/ajuda" then
+        return "Comandos: /ajuda, /status, /limpar, /script <pedido>"
+    end
+    if texto:lower() == "/status" then
+        return "Memória: " .. #historico .. " mensagens. Modo: " .. modo
+    end
+    if texto:lower() == "/limpar" then
+        historico = {}
+        return "Histórico limpo!"
+    end
+    if texto:lower():match("^/script") then
+        modo = "script"
+        texto = texto:gsub("^/script", ""):gsub("^%s+", "")
+        if texto == "" then return "Especifique o pedido. Ex: /script velocidade 60" end
+    end
+
+    addHist("Usuário", texto)
+    local resposta
+    if modo == "script" then
+        resposta = gerarScript(texto)
+    else
+        resposta = responder(texto)
+    end
+    addHist("Cartola", resposta)
+    return resposta
+end
+
+-- Interface
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "CartolaIA"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = Player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 400, 0, 360)
+frame.Position = UDim2.new(0.5, -200, 0.5, -180)
+frame.BackgroundColor3 = Color3.fromRGB(30, 40, 60)
+frame.Active = true
+frame.Draggable = true
+frame.Parent = screenGui
+Instance.new("UICorner").Parent = frame
+
+local titulo = Instance.new("TextLabel")
+titulo.Size = UDim2.new(1, 0, 0, 30)
+titulo.BackgroundTransparency = 1
+titulo.Text = "🎩 Cartola IA"
+titulo.TextColor3 = Color3.new(1, 1, 1)
+titulo.TextSize = 16
+titulo.Font = Enum.Font.GothamBold
+titulo.Parent = frame
+
+-- Botões de modo
+local btnChat = Instance.new("TextButton")
+btnChat.Size = UDim2.new(0, 70, 0, 22)
+btnChat.Position = UDim2.new(0, 10, 0, 34)
+btnChat.BackgroundColor3 = Color3.fromRGB(0, 200, 100)
+btnChat.Text = "Conversar"
+btnChat.TextColor3 = Color3.new(1, 1, 1)
+btnChat.TextSize = 11
+btnChat.Font = Enum.Font.GothamBold
+btnChat.Parent = frame
+Instance.new("UICorner").Parent = btnChat
+
+local btnScript = Instance.new("TextButton")
+btnScript.Size = UDim2.new(0, 60, 0, 22)
+btnScript.Position = UDim2.new(0, 90, 0, 34)
+btnScript.BackgroundColor3 = Color3.fromRGB(30, 120, 210)
+btnScript.Text = "Script"
+btnScript.TextColor3 = Color3.new(1, 1, 1)
+btnScript.TextSize = 11
+btnScript.Font = Enum.Font.GothamBold
+btnScript.Parent = frame
+Instance.new("UICorner").Parent = btnScript
+
+-- Botão ajuda
+local btnHelp = Instance.new("TextButton")
+btnHelp.Size = UDim2.new(0, 50, 0, 22)
+btnHelp.Position = UDim2.new(1, -60, 0, 34)
+btnHelp.BackgroundColor3 = Color3.fromRGB(200, 170, 0)
+btnHelp.Text = "Ajuda"
+btnHelp.TextColor3 = Color3.new(1, 1, 1)
+btnHelp.TextSize = 10
+btnHelp.Font = Enum.Font.GothamBold
+btnHelp.Parent = frame
+Instance.new("UICorner").Parent = btnHelp
+
+-- Área de resposta
+local resposta = Instance.new("TextLabel")
+resposta.Size = UDim2.new(0, 360, 0, 150)
+resposta.Position = UDim2.new(0, 20, 0, 65)
+resposta.BackgroundColor3 = Color3.fromRGB(20, 30, 50)
+resposta.Text = "Olá! Use /ajuda para comandos."
+resposta.TextColor3 = Color3.fromRGB(220, 230, 255)
+resposta.TextSize = 12
+resposta.TextWrapped = true
+resposta.Font = Enum.Font.Gotham
+resposta.TextXAlignment = Enum.TextXAlignment.Left
+resposta.TextYAlignment = Enum.TextYAlignment.Top
+resposta.Parent = frame
+Instance.new("UICorner").Parent = resposta
+local padding = Instance.new("UIPadding")
+padding.PaddingTop = UDim.new(0, 8)
+padding.PaddingLeft = UDim.new(0, 8)
+padding.PaddingRight = UDim.new(0, 8)
+padding.Parent = resposta
+
+-- Entrada
+local entrada = Instance.new("TextBox")
+entrada.Size = UDim2.new(0, 220, 0, 30)
+entrada.Position = UDim2.new(0, 20, 0, 230)
+entrada.BackgroundColor3 = Color3.fromRGB(45, 55, 80)
+entrada.Text = ""
+entrada.PlaceholderText = "Digite..."
+entrada.TextColor3 = Color3.new(1, 1, 1)
+entrada.PlaceholderColor3 = Color3.fromRGB(150, 160, 180)
+entrada.TextSize = 13
+entrada.Font = Enum.Font.Gotham
+entrada.Parent = frame
+Instance.new("UICorner").Parent = entrada
+
+-- Botão enviar
+local btnSend = Instance.new("TextButton")
+btnSend.Size = UDim2.new(0, 80, 0, 30)
+btnSend.Position = UDim2.new(0, 260, 0, 230)
+btnSend.BackgroundColor3 = Color3.fromRGB(0, 170, 120)
+btnSend.Text = "Enviar"
+btnSend.TextColor3 = Color3.new(1, 1, 1)
+btnSend.TextSize = 13
+btnSend.Font = Enum.Font.GothamBold
+btnSend.Parent = frame
+Instance.new("UICorner").Parent = btnSend
+
+-- Botões copiar/executar
+local btnCopy = Instance.new("TextButton")
+btnCopy.Size = UDim2.new(0, 60, 0, 22)
+btnCopy.Position = UDim2.new(0, 20, 0, 275)
+btnCopy.BackgroundColor3 = Color3.fromRGB(70, 70, 200)
+btnCopy.Text = "Copiar"
+btnCopy.TextColor3 = Color3.new(1, 1, 1)
+btnCopy.TextSize = 10
+btnCopy.Font = Enum.Font.GothamBold
+btnCopy.Visible = false
+btnCopy.Parent = frame
+Instance.new("UICorner").Parent = btnCopy
+
+local btnExec = Instance.new("TextButton")
+btnExec.Size = UDim2.new(0, 60, 0, 22)
+btnExec.Position = UDim2.new(0, 90, 0, 275)
+btnExec.BackgroundColor3 = Color3.fromRGB(220, 80, 80)
+btnExec.Text = "Executar"
+btnExec.TextColor3 = Color3.new(1, 1, 1)
+btnExec.TextSize = 10
+btnExec.Font = Enum.Font.GothamBold
+btnExec.Visible = false
+btnExec.Parent = frame
+Instance.new("UICorner").Parent = btnExec
+
+-- Status
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(0, 200, 0, 16)
+status.Position = UDim2.new(0, 20, 0, 330)
+status.BackgroundTransparency = 1
+status.Text = "Pronto"
+status.TextColor3 = Color3.fromRGB(150, 200, 150)
+status.TextSize = 10
+status.Font = Enum.Font.Gotham
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.Parent = frame
+
+-- Lógica
+local ultimoScript = nil
+local ocupado = false
+
+local function atualizarUI()
+    if modo == "chat" then
+        btnChat.BackgroundColor3 = Color3.fromRGB(0, 200, 100)
+        btnScript.BackgroundColor3 = Color3.fromRGB(30, 120, 210)
+    else
+        btnChat.BackgroundColor3 = Color3.fromRGB(0, 170, 80)
+        btnScript.BackgroundColor3 = Color3.fromRGB(40, 160, 255)
+    end
+    status.Text = "Modo: " .. modo .. " | Memória: " .. #historico
+end
+
+btnChat.MouseButton1Click:Connect(function()
+    modo = "chat"
+    atualizarUI()
+    resposta.Text = "Modo Conversar ativado."
+end)
+
+btnScript.MouseButton1Click:Connect(function()
+    modo = "script"
+    atualizarUI()
+    resposta.Text = "Modo Script ativado. Digite o que deseja."
+end)
+
+btnHelp.MouseButton1Click:Connect(function()
+    resposta.Text = "Comandos: /ajuda, /status, /limpar, /script <pedido>"
+end)
+
+local function processar()
+    if ocupado then return end
+    local txt = entrada.Text
+    if txt == "" then
+        resposta.Text = "Digite algo!"
+        return
+    end
+    ocupado = true
+    entrada.Text = ""
+    btnSend.Text = "..."
+    btnSend.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+    ultimoScript = nil
+    btnCopy.Visible = false
+    btnExec.Visible = false
+    status.Text = "Pensando..."
+
+    task.spawn(function()
+        local resp = perguntar(txt, modo)
+        if resp then
+            local isScript = resp:find("local") and resp:find("Humanoid")
+            if isScript and #resp > 20 then
+                ultimoScript = resp
+                resposta.Text = "Script:\n" .. resp
+                btnCopy.Visible = true
+                btnExec.Visible = true
+                status.Text = "Script pronto"
+            else
+                resposta.Text = resp
+                status.Text = "Respondido"
+            end
+        else
+            resposta.Text = "Falha"
+            status.Text = "Erro"
+        end
+        btnSend.Text = "Enviar"
+        btnSend.BackgroundColor3 = Color3.fromRGB(0, 170, 120)
+        ocupado = false
+        atualizarUI()
+    end)
+end
+
+btnSend.MouseButton1Click:Connect(processar)
+entrada.FocusLost:Connect(function(enter)
+    if enter then processar() end
+end)
+
+btnCopy.MouseButton1Click:Connect(function()
+    if ultimoScript then
+        pcall(function() setclipboard(ultimoScript) end)
+        resposta.Text = "Copiado!"
+        task.wait(0.5)
+        resposta.Text = "Script:\n" .. ultimoScript
+    end
+end)
+
+btnExec.MouseButton1Click:Connect(function()
+    if not ultimoScript then return end
+    local conf = Instance.new("ScreenGui")
+    conf.Parent = Player.PlayerGui
+    local f2 = Instance.new("Frame")
+    f2.Size = UDim2.new(0, 200, 0, 70)
+    f2.Position = UDim2.new(0.5, -100, 0.5, -35)
+    f2.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+    f2.Parent = conf
+    Instance.new("UICorner").Parent = f2
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, 0, 0, 25)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = "Executar script?"
+    lbl.TextColor3 = Color3.new(1, 1, 1)
+    lbl.TextSize = 12
+    lbl.Font = Enum.Font.Gotham
+    lbl.Parent = f2
+    local sim = Instance.new("TextButton")
+    sim.Size = UDim2.new(0, 50, 0, 22)
+    sim.Position = UDim2.new(0, 20, 0, 40)
+    sim.BackgroundColor3 = Color3.fromRGB(0, 200, 100)
+    sim.Text = "SIM"
+    sim.TextColor3 = Color3.new(1, 1, 1)
+    sim.Font = Enum.Font.GothamBold
+    sim.Parent = f2
+    Instance.new("UICorner").Parent = sim
+    local nao = Instance.new("TextButton")
+    nao.Size = UDim2.new(0, 50, 0, 22)
+    nao.Position = UDim2.new(0, 120, 0, 40)
+    nao.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+    nao.Text = "NÃO"
+    nao.TextColor3 = Color3.new(1, 1, 1)
+    nao.Font = Enum.Font.GothamBold
+    nao.Parent = f2
+    Instance.new("UICorner").Parent = nao
+    sim.MouseButton1Click:Connect(function()
+        conf:Destroy()
+        local ok, err = pcall(function() loadstring(ultimoScript)() end)
+        if ok then
+            resposta.Text = "Executado!"
+        else
+            resposta.Text = "Erro: " .. tostring(err)
+        end
+        ultimoScript = nil
+        btnCopy.Visible = false
+        btnExec.Visible = false
+    end)
+    nao.MouseButton1Click:Connect(function()
+        conf:Destroy()
+        resposta.Text = "Cancelado"
+    end)
+end)
+
+atualizarUI()
+print("Cartola IA carregada!")-- ==================================================
 -- 🎩 CARTOLA HUB | BLENIN OFFICIAL 🎩
 -- ⚡ VERSÃO FINAL COMPLETA | ABA 9 ATUALIZADA
 -- ==================================================
